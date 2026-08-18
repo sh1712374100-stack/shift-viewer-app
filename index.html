@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#2f6fed">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<title>排班查看器</title>
+<style>
+  :root {
+    --bg: #f4f6fa;
+    --card: #ffffff;
+    --line: #e4e8f0;
+    --text: #2b3245;
+    --muted: #8a93a5;
+    --primary: #2f6fed;
+    --primary-hover: #265fce;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei",
+      "PingFang SC", "Hiragino Sans GB", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app { max-width: 1080px; margin: 0 auto; padding: 28px 20px 48px; }
+
+  .app-header {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; flex-wrap: wrap; margin-bottom: 20px;
+  }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand-icon {
+    width: 46px; height: 46px; border-radius: 12px; color: #fff;
+    background: linear-gradient(135deg, #4f8bff, #2f6fed);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 6px 14px rgba(47, 111, 237, 0.25);
+  }
+  h1 { font-size: 22px; font-weight: 700; letter-spacing: 0.5px; }
+  .subtitle { font-size: 13px; color: var(--muted); margin-top: 3px; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    border: 1px solid #dbe1ea; background: #fff; color: #3a4356;
+    padding: 9px 16px; border-radius: 9px; font-size: 14px; cursor: pointer;
+    font-family: inherit; transition: background 0.15s, border-color 0.15s;
+    user-select: none;
+  }
+  .btn:hover { background: #f3f6fb; border-color: #c9d2e0; }
+  .btn:active { transform: translateY(1px); }
+  .btn-primary {
+    background: var(--primary); border-color: var(--primary); color: #fff;
+    font-weight: 600; box-shadow: 0 4px 10px rgba(47, 111, 237, 0.28);
+  }
+  .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+  .icon-btn { width: 38px; height: 38px; padding: 0; font-size: 20px; line-height: 1; }
+  .ghost-btn { border-color: transparent; background: transparent; color: #4a5568; }
+  .ghost-btn:hover { background: #eef2f8; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    box-shadow: 0 6px 18px rgba(35, 48, 84, 0.05); overflow: hidden;
+  }
+
+  .toolbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap; padding: 14px 20px;
+    border-bottom: 1px solid var(--line);
+  }
+  .month-nav { display: flex; align-items: center; gap: 8px; }
+  .month-label { min-width: 112px; text-align: center; font-size: 17px; font-weight: 700; }
+  .toolbar-right { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .stat {
+    font-size: 13px; color: #5b6472; background: #f2f5fa;
+    padding: 6px 12px; border-radius: 999px; white-space: nowrap;
+  }
+  .person-filter { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #5b6472; }
+  .person-filter select {
+    border: 1px solid #dbe1ea; border-radius: 8px; padding: 6px 8px;
+    font-size: 13px; font-family: inherit; background: #fff; color: #3a4356;
+    cursor: pointer; max-width: 160px;
+  }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px; }
+  .legend-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12px; color: #6b7485;
+  }
+  .legend-chip i { width: 9px; height: 9px; border-radius: 50%; }
+
+  .hint {
+    margin: 16px 20px 4px; padding: 12px 16px;
+    background: #eef4ff; border: 1px dashed #b9cdf6; color: #47639b;
+    border-radius: 10px; font-size: 13px; line-height: 1.8;
+  }
+  .hint strong { color: var(--primary); }
+  .hint.hidden { display: none; }
+
+  .calendar { padding: 16px 20px 20px; }
+  .weekdays {
+    display: grid; grid-template-columns: repeat(7, 1fr); text-align: center;
+    font-size: 13px; color: #8a93a5; font-weight: 600; padding: 4px 0 10px;
+  }
+  .weekdays .weekend { color: #d98a4a; }
+
+  .grid {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px;
+    background: var(--line); border: 1px solid var(--line);
+    border-radius: 10px; overflow: hidden;
+  }
+  .day-cell {
+    background: #fff; min-height: 98px; padding: 10px 9px 12px;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+    transition: background 0.12s;
+  }
+  .day-cell:hover { background: #fafcff; }
+  .day-cell.out-month { background: #f9fafc; }
+  .day-num {
+    width: 28px; height: 28px; display: inline-flex; align-items: center;
+    justify-content: center; border-radius: 50%; font-size: 14px; font-weight: 600;
+    color: #3a4356;
+  }
+  .day-num.dim { color: #c3cad6; font-weight: 400; }
+  .day-num.today {
+    background: var(--primary); color: #fff;
+    box-shadow: 0 4px 10px rgba(47, 111, 237, 0.35);
+  }
+  .shift-badge {
+    font-size: 12px; font-weight: 500; line-height: 1.5;
+    background: var(--bg, #e8f0fe); color: var(--fg, #1d4ed8);
+    padding: 2px 8px; border-radius: 999px; max-width: 100%;
+    word-break: break-all; cursor: default;
+  }
+  .shift-empty { font-size: 12px; color: #aab2c0; padding-left: 2px; }
+  .badge-more {
+    font-size: 11px; color: #8a93a5; background: #f2f5fa;
+    padding: 2px 8px; border-radius: 999px;
+  }
+
+  .card-footer {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap; padding: 12px 20px;
+    border-top: 1px solid var(--line); font-size: 12px; color: var(--muted);
+    background: #fbfcfe;
+  }
+  .footer-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .mini-btn { padding: 5px 12px; font-size: 12px; border-radius: 7px; }
+
+  .modal {
+    position: fixed; inset: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal.hidden { display: none; }
+  .modal-backdrop { position: absolute; inset: 0; background: rgba(23, 32, 50, 0.38); }
+  .modal-card {
+    position: relative; background: #fff; width: min(92vw, 380px);
+    border-radius: 16px; padding: 28px 24px 24px; text-align: center;
+    box-shadow: 0 18px 50px rgba(20, 35, 70, 0.25);
+    animation: pop 0.18s ease;
+  }
+  @keyframes pop {
+    from { transform: scale(0.92); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .modal-icon {
+    width: 52px; height: 52px; margin: 0 auto 14px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .modal-icon.ok { background: #e8f7ee; color: #1c9d57; }
+  .modal-icon.err { background: #fdeeee; color: #d64550; }
+  .modal-card h2 { font-size: 17px; margin-bottom: 8px; }
+  .modal-card p { font-size: 14px; color: #5b6472; line-height: 1.8; margin-bottom: 20px; }
+
+  @media (max-width: 680px) {
+    .app { padding: 18px 12px 40px; }
+    .day-cell { min-height: 74px; padding: 7px; gap: 5px; }
+    .day-num { width: 24px; height: 24px; font-size: 13px; }
+    .shift-badge { font-size: 11px; padding: 1px 6px; }
+    .badge-more { font-size: 10px; padding: 1px 6px; }
+    .calendar { padding: 10px 12px 14px; }
+    .toolbar { padding: 12px; }
+    h1 { font-size: 19px; }
+  }
+</style>
+</head>
+<body>
+  <div class="app">
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+            <line x1="16" y1="2" x2="16" y2="6"></line>
+            <line x1="8" y1="2" x2="8" y2="6"></line>
+            <line x1="3" y1="10" x2="21" y2="10"></line>
+          </svg>
+        </div>
+        <div>
+          <h1>排班查看器</h1>
+          <p class="subtitle">导入考勤排班表，按月查看每日班次</p>
+        </div>
+      </div>
+      <label class="btn btn-primary" for="fileInput">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="17 8 12 3 7 8"></polyline>
+          <line x1="12" y1="3" x2="12" y2="15"></line>
+        </svg>
+        上传 Excel
+      </label>
+      <input type="file" id="fileInput" accept=".xlsx,.xls" hidden>
+    </header>
+
+    <section class="card">
+      <div class="toolbar">
+        <div class="month-nav">
+          <button type="button" id="prevBtn" class="btn icon-btn" aria-label="上个月">&lsaquo;</button>
+          <div class="month-label" id="monthLabel">—</div>
+          <button type="button" id="nextBtn" class="btn icon-btn" aria-label="下个月">&rsaquo;</button>
+          <button type="button" id="todayBtn" class="btn ghost-btn">今天</button>
+        </div>
+        <div class="toolbar-right">
+          <label class="person-filter" for="personSelect">人员
+            <select id="personSelect" aria-label="选择人员"></select>
+          </label>
+          <span class="stat" id="monthStat">本月已排 0 天</span>
+          <div class="legend" id="legend"></div>
+        </div>
+      </div>
+
+      <div class="hint" id="hint">
+        还没有排班数据：请点击右上角 <strong>「上传 Excel」</strong> 导入。
+        支持考勤排班表格式（行 = 员工姓名，列 = 日期，格 = 班次代码），也支持 A 列日期、B 列班次的简单格式。
+      </div>
+
+      <div class="calendar">
+        <div class="weekdays" id="weekdays">
+          <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span>
+          <span class="weekend">六</span><span class="weekend">日</span>
+        </div>
+        <div class="grid" id="grid"></div>
+      </div>
+
+      <div class="card-footer">
+        <span id="dataInfo">尚未导入排班数据</span>
+        <span class="footer-right">
+          <span id="lastUpdate"></span>
+          <button type="button" id="exportBtn" class="btn mini-btn">导出数据</button>
+          <button type="button" id="importBtn" class="btn mini-btn">导入数据</button>
+          <input type="file" id="dataFileInput" accept=".json,.txt,application/json" hidden>
+        </span>
+      </div>
+    </section>
+  </div>
+
+  <div class="modal hidden" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card">
+      <div class="modal-icon ok" id="modalIcon">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" id="modalIconSvg">
+          <polyline points="20 6 9 17 4 12"></polyline>
+        </svg>
+      </div>
+      <h2 id="modalTitle">提示</h2>
+      <p id="modalMsg"></p>
+      <button type="button" class="btn btn-primary" id="modalOk">确定</button>
+    </div>
+  </div>
+
+  <script>
+    /* 解析库加载器：依次尝试多个 CDN，任一个成功即可 */
+    (function () {
+      var sources = [
+        'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',
+        'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
+        'https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js'
+      ];
+      var idx = 0;
+      function tryNext() {
+        if (idx >= sources.length) {
+          document.dispatchEvent(new CustomEvent('xlsx-ready'));
+          return;
+        }
+        var s = document.createElement('script');
+        s.src = sources[idx++];
+        s.onload = function () {
+          if (window.XLSX) document.dispatchEvent(new CustomEvent('xlsx-ready'));
+          else tryNext();
+        };
+        s.onerror = function () { tryNext(); };
+        document.head.appendChild(s);
+      }
+      tryNext();
+    })();
+  </script>
+  <script>
+    function initApp() {
+      'use strict';
+
+      var STORAGE_KEY = 'shift-viewer-data-v1';
+      var ALL = '__all__';
+      var pad = function (n) { return String(n).padStart(2, '0'); };
+      var dateKey = function (y, m, d) { return y + '-' + pad(m) + '-' + pad(d); };
+      var now = new Date();
+
+      var state = {
+        data: {},       // 日期 -> { 班次: 人数 }
+        people: {},     // 姓名 -> { 日期: 班次 }
+        updatedAt: null,
+        year: now.getFullYear(),
+        month: now.getMonth() + 1,
+        person: ALL
+      };
+
+      var grid = document.getElementById('grid');
+      var monthLabel = document.getElementById('monthLabel');
+      var monthStat = document.getElementById('monthStat');
+      var legend = document.getElementById('legend');
+      var hint = document.getElementById('hint');
+      var dataInfo = document.getElementById('dataInfo');
+      var lastUpdate = document.getElementById('lastUpdate');
+      var personSelect = document.getElementById('personSelect');
+      var fileInput = document.getElementById('fileInput');
+      var exportBtn = document.getElementById('exportBtn');
+      var importBtn = document.getElementById('importBtn');
+      var dataFileInput = document.getElementById('dataFileInput');
+      var modal = document.getElementById('modal');
+      var modalIcon = document.getElementById('modalIcon');
+      var modalIconSvg = document.getElementById('modalIconSvg');
+      var modalTitle = document.getElementById('modalTitle');
+      var modalMsg = document.getElementById('modalMsg');
+      var modalOk = document.getElementById('modalOk');
+      var modalTimer = null;
+
+      var SHIFT_INFO = {
+        'B1': 'B1班（10 小时）',
+        'B3': 'B3班（08:00–20:00）11H',
+        'B6': 'B6班（08:30–20:30）11H',
+        'C8': 'C8班（12H）',
+        'D1': 'D1班（11:30–23:30）11H',
+        'D3': 'D3班（9H）',
+        'D8': 'D8班（21:00–次日09:00）11H',
+        'E6': 'E6班（20:00–次日08:00）12H',
+        'G2': 'G2班（8H）',
+        'O1': 'O1班（9.5H）',
+        'Q1': 'Q1班（07:30–22:00）13.5H',
+        'R白': 'R白班',
+        'S夜': 'S夜班',
+        '白班': '白班',
+        '夜班': '夜班',
+        '早班': '早班',
+        '中班': '中班',
+        '晚班': '晚班',
+        '休': '休息',
+        '休息': '休息',
+        '休假': '休假',
+        '加班': '加班'
+      };
+
+      var SHIFT_STYLES = {
+        'B1': ['#eef3fd', '#3b5bdb'],
+        'B3': ['#e8f0fe', '#1d4ed8'],
+        'B6': ['#e4f2fb', '#0369a1'],
+        'C8': ['#e6f6f2', '#0f766e'],
+        'D1': ['#fef0e3', '#c2550c'],
+        'D3': ['#fdf3d7', '#b7791f'],
+        'D8': ['#efe9fd', '#6d28d9'],
+        'E6': ['#f0eaff', '#7c3aed'],
+        'G2': ['#e9f5ef', '#15803d'],
+        'O1': ['#fdf0e6', '#d97706'],
+        'Q1': ['#fde8e8', '#d64550'],
+        'R白': ['#e8f0fe', '#1d4ed8'],
+        'S夜': ['#efe9fd', '#6d28d9'],
+        '早班': ['#e8f0fe', '#1d4ed8'],
+        '白班': ['#e8f0fe', '#1d4ed8'],
+        '中班': ['#e9f5ef', '#15803d'],
+        '晚班': ['#fef0e3', '#c2550c'],
+        '夜班': ['#efe9fd', '#6d28d9'],
+        '加班': ['#fde8e8', '#d64550'],
+        '休': ['#eef1f5', '#7b8494'],
+        '休息': ['#eef1f5', '#7b8494'],
+        '休假': ['#eef1f5', '#7b8494']
+      };
+
+      var DEFAULT_SUFFIX = {
+        'B1': '10H',
+        'B3': '08:00–20:00',
+        'B6': '08:30–20:30',
+        'C8': '12H',
+        'D1': '11:30–23:30',
+        'D3': '9H',
+        'D8': '21:00–次日09:00',
+        'E6': '20:00–次日08:00',
+        'G2': '8H',
+        'O1': '9.5H',
+        'Q1': '07:30–22:00'
+      };
+      var shiftSuffixMap = {};
+      for (var _code in DEFAULT_SUFFIX) shiftSuffixMap[_code] = DEFAULT_SUFFIX[_code];
+
+      var SKIP_NAMES = {
+        '姓名': true, '两天早班': true, '合计': true, '部门': true,
+        '日期': true, '白班': true, '夜班': true, '备注': true, '序号': true
+      };
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      }
+
+      function isRest(s) { return s === '休' || s === '休息'; }
+
+      function getShiftStyle(name) {
+        var s = SHIFT_STYLES[name];
+        return s ? { bg: s[0], fg: s[1] } : { bg: '#e6f6f2', fg: '#0f766e' };
+      }
+
+      function shiftTitle(name) {
+        return SHIFT_INFO[name] ? name + ' · ' + SHIFT_INFO[name] : name;
+      }
+
+      function shiftDisplay(name) {
+        if (isRest(name)) return '休';
+        var suffix = shiftSuffixMap[name];
+        return suffix ? name + ' ' + suffix : name;
+      }
+
+      function normalizeTime(t) {
+        return String(t).replace(/：/g, ':').replace(/——/g, '–').replace(/—/g, '–').trim();
+      }
+
+      /* 从上传文件中提取班次时间说明（图例行 / 统计表头），优先于内置默认值 */
+      function collectShiftInfo(wb) {
+        var map = {};
+        for (var si = 0; si < wb.SheetNames.length; si++) {
+          var rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[si]], {
+            header: 1, raw: true, defval: ''
+          });
+          rows.forEach(function (row) {
+            if (!Array.isArray(row)) return;
+            row.forEach(function (c) {
+              if (typeof c !== 'string') return;
+              var legendRe = /([A-Za-z]+\d*)\s*班\s*[（(]([^（）()]+)[)）]/g;
+              var m;
+              while ((m = legendRe.exec(c))) {
+                if (m[1] && m[2]) map[m[1]] = normalizeTime(m[2]);
+              }
+              var hourRe = /([A-Za-z]+\d*)\s*[（(]\s*(\d+(?:\.\d+)?)\s*H?\s*[)）]/g;
+              while ((m = hourRe.exec(c))) {
+                if (m[1] && !map[m[1]]) map[m[1]] = m[2] + 'H';
+              }
+            });
+          });
+        }
+        return map;
+      }
+
+      function normalizeData() {
+        // 兼容旧版本：日期对应的值可能是字符串（单班次）
+        for (var k in state.data) {
+          var v = state.data[k];
+          if (typeof v === 'string') state.data[k] = { [v]: 1 };
+          else if (!v || typeof v !== 'object') delete state.data[k];
+        }
+      }
+
+      function load() {
+        try {
+          var raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            var obj = JSON.parse(raw);
+            if (obj && typeof obj.data === 'object') {
+              state.data = obj.data;
+              state.people = (obj.people && typeof obj.people === 'object') ? obj.people : {};
+              state.updatedAt = obj.updatedAt || null;
+            }
+          }
+        } catch (e) { /* 忽略损坏的缓存 */ }
+        normalizeData();
+      }
+
+      function save() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            data: state.data,
+            people: state.people,
+            updatedAt: new Date().toISOString()
+          }));
+          return true;
+        } catch (e) {
+          showModal('err', '保存失败', '浏览器本地存储空间可能不足，数据不会在刷新后保留。');
+          return false;
+        }
+      }
+
+      function parseDateValue(v) {
+        if (v == null || v === '') return null;
+        if (v instanceof Date && !isNaN(v.getTime())) {
+          return dateKey(v.getFullYear(), v.getMonth() + 1, v.getDate());
+        }
+        if (typeof v === 'number') {
+          if (v > 20000 && v < 80000) {
+            var d = XLSX.SSF.parse_date_code(v);
+            if (d) return dateKey(d.y, d.m, d.d);
+            return null;
+          }
+          if (v >= 1e11 && v < 1e13) {
+            var t = new Date(v);
+            return dateKey(t.getFullYear(), t.getMonth() + 1, t.getDate());
+          }
+          return null;
+        }
+        if (typeof v === 'string') {
+          var s = v.trim();
+          var m = s.match(/^(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})/);
+          if (m) {
+            var y = +m[1], mo = +m[2], da = +m[3];
+            if (y >= 1900 && y <= 2100 && mo >= 1 && mo <= 12 && da >= 1 && da <= 31) {
+              return dateKey(y, mo, da);
+            }
+            return null;
+          }
+          var t2 = new Date(s);
+          if (!isNaN(t2.getTime())) {
+            return dateKey(t2.getFullYear(), t2.getMonth() + 1, t2.getDate());
+          }
+        }
+        return null;
+      }
+
+      function daysInMonth(y, m) { return new Date(y, m, 0).getDate(); }
+
+      /* ---------- 考勤排班表格式：行=员工、列=日期 ---------- */
+
+      function findTitleMonth(rows) {
+        for (var r = 0; r < Math.min(rows.length, 5); r++) {
+          var row = rows[r] || [];
+          for (var ci = 0; ci < Math.min(row.length, 12); ci++) {
+            var m = String(row[ci] == null ? '' : row[ci]).match(/(\d{4})\s*年\s*(\d{1,2})\s*月/);
+            if (m) {
+              var y = +m[1], mo = +m[2];
+              if (y >= 1900 && y <= 2100 && mo >= 1 && mo <= 12) return { y: y, m: mo };
+            }
+          }
+        }
+        return null;
+      }
+
+      function findHeaderRow(rows, title) {
+        for (var r = 0; r < rows.length; r++) {
+          var row = rows[r] || [];
+          var nameCol = -1;
+          var dateCols = [];
+          for (var ci = 0; ci < row.length; ci++) {
+            var c = row[ci];
+            if (c == null || c === '') continue;
+            var text = String(c).trim();
+            if (nameCol === -1 && text.indexOf('姓名') !== -1) nameCol = ci;
+            var key = parseDateValue(c);
+            if (key) { dateCols.push({ ci: ci, key: key }); continue; }
+            if (title && /^\d{1,2}$/.test(text)) {
+              var d = +text;
+              if (d >= 1 && d <= daysInMonth(title.y, title.m)) {
+                dateCols.push({ ci: ci, key: dateKey(title.y, title.m, d) });
+              }
+            }
+          }
+          if (dateCols.length >= 7 && nameCol !== -1) {
+            return { rowIndex: r, nameCol: nameCol, dateCols: dateCols };
+          }
+        }
+        return null;
+      }
+
+      function parseAttendanceSheet(rows, header, result) {
+        for (var r = header.rowIndex + 1; r < rows.length; r++) {
+          var row = rows[r] || [];
+          var nameCell = row[header.nameCol];
+          var name = nameCell == null ? '' : String(nameCell).trim();
+          if (!name) continue;
+          if (SKIP_NAMES[name]) continue;
+          if (name.length > 20 || /班（/.test(name) || /：/.test(name)) continue; // 图例行等
+          if (!result.people[name]) result.people[name] = {};
+          for (var i = 0; i < header.dateCols.length; i++) {
+            var dc = header.dateCols[i];
+            var v = row[dc.ci];
+            if (v == null) continue;
+            var val = String(v).trim();
+            if (!val || val.charAt(0) === '#') continue;
+            if (result.people[name][dc.key] !== undefined && result.people[name][dc.key] !== val) {
+              result.conflicts++;
+            }
+            result.people[name][dc.key] = val;
+            result.found = true;
+          }
+        }
+      }
+
+      function tryParseAttendanceFormat(wb) {
+        var result = { people: {}, conflicts: 0, found: false };
+        for (var si = 0; si < wb.SheetNames.length; si++) {
+          var rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[si]], {
+            header: 1, raw: true, defval: ''
+          });
+          var title = findTitleMonth(rows);
+          var header = findHeaderRow(rows, title);
+          if (header) parseAttendanceSheet(rows, header, result);
+        }
+        return result;
+      }
+
+      function rebuildFromPeople() {
+        var data = {};
+        for (var name in state.people) {
+          var days = state.people[name];
+          for (var key in days) {
+            var shift = days[key];
+            if (isRest(shift)) continue;
+            if (!data[key]) data[key] = {};
+            data[key][shift] = (data[key][shift] || 0) + 1;
+          }
+        }
+        state.data = data;
+      }
+
+      /* ---------- 简单格式：A=日期、B=班次 ---------- */
+
+      var HEADER_LABELS = ['日期', '时间', '排班日期', '班次', '班次名称', '姓名',
+        'date', 'time', 'datetime', 'shift', 'shiftname', '备注', 'remark', 'note'];
+
+      function isHeaderLabel(v) {
+        if (v == null) return false;
+        return HEADER_LABELS.indexOf(String(v).trim().toLowerCase()) !== -1;
+      }
+
+      function tryParseSimpleFormat(wb) {
+        var rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {
+          header: 1, raw: true, defval: ''
+        });
+        var parsed = {};
+        var invalid = 0;
+        rows.forEach(function (row) {
+          if (!Array.isArray(row)) return;
+          var a = row[0];
+          var b = row[1];
+          if (b == null || String(b).trim() === '') return;
+          if (isHeaderLabel(a)) return;
+          var key = parseDateValue(a);
+          if (!key) {
+            if (a != null && String(a).trim() !== '') invalid++;
+            return;
+          }
+          parsed[key] = String(b).trim();
+        });
+        return { parsed: parsed, invalid: invalid };
+      }
+
+      /* ---------- 渲染 ---------- */
+
+      function renderHeader() {
+        monthLabel.textContent = state.year + '年' + state.month + '月';
+      }
+
+      function renderPersonFilter() {
+        var names = Object.keys(state.people).sort(function (a, b) {
+          return a.localeCompare(b, 'zh-CN');
+        });
+        var html = '<option value="' + ALL + '">全部人员</option>';
+        for (var i = 0; i < names.length; i++) {
+          html += '<option value="' + escapeHtml(names[i]) + '">' + escapeHtml(names[i]) + '</option>';
+        }
+        personSelect.innerHTML = html;
+        if (state.person !== ALL && names.indexOf(state.person) === -1) state.person = ALL;
+        personSelect.value = state.person;
+      }
+
+      function badgeHtml(shift, count) {
+        var s = getShiftStyle(shift);
+        var label = shiftDisplay(shift) + (count > 1 ? ' ×' + count : '');
+        return '<span class="shift-badge" style="--bg:' + s.bg + ';--fg:' + s.fg + '"' +
+          ' title="' + escapeHtml(shiftTitle(shift)) + '">' + escapeHtml(label) + '</span>';
+      }
+
+      function renderCalendar() {
+        var y = state.year;
+        var m = state.month;
+        var first = new Date(y, m - 1, 1);
+        var offset = (first.getDay() + 6) % 7;
+        var dim = daysInMonth(y, m);
+        var totalCells = Math.ceil((offset + dim) / 7) * 7;
+        var t = new Date();
+        var todayKey = dateKey(t.getFullYear(), t.getMonth() + 1, t.getDate());
+        var hasAny = Object.keys(state.data).length > 0;
+        var viewPerson = state.person !== ALL ? state.people[state.person] : null;
+        var html = '';
+
+        for (var i = 0; i < totalCells; i++) {
+          var d = i - offset + 1;
+          var dt = new Date(y, m - 1, d);
+          var key = dateKey(dt.getFullYear(), dt.getMonth() + 1, dt.getDate());
+          var inMonth = d >= 1 && d <= dim;
+          var inner = '';
+
+          if (!inMonth) {
+            inner = '<span class="day-num dim">' + dt.getDate() + '</span>';
+          } else {
+            var numClass = 'day-num' + (key === todayKey ? ' today' : '');
+            inner = '<span class="' + numClass + '">' + d + '</span>';
+
+            if (viewPerson) {
+              var shift = viewPerson[key];
+              if (shift) {
+                inner += badgeHtml(shift, 1);
+              } else if (hasAny) {
+                inner += '<span class="shift-empty">休</span>';
+              }
+            } else {
+              var entries = state.data[key] || {};
+              var working = [];
+              for (var s in entries) {
+                if (!isRest(s)) working.push({ name: s, count: entries[s] });
+              }
+              working.sort(function (a, b) {
+                return b.count - a.count || a.name.localeCompare(b.name, 'zh-CN');
+              });
+              var maxVisible = 3;
+              if (working.length > 0) {
+                for (var j = 0; j < Math.min(working.length, maxVisible); j++) {
+                  inner += badgeHtml(working[j].name, working[j].count);
+                }
+                if (working.length > maxVisible) {
+                  inner += '<span class="badge-more">+' + (working.length - maxVisible) + '</span>';
+                }
+              } else if (hasAny) {
+                inner += '<span class="shift-empty">休</span>';
+              }
+            }
+          }
+          html += '<div class="day-cell' + (inMonth ? '' : ' out-month') + '">' + inner + '</div>';
+        }
+        grid.innerHTML = html;
+      }
+
+      function renderStats() {
+        var y = state.year;
+        var m = state.month;
+        var dim = daysInMonth(y, m);
+        var viewPerson = state.person !== ALL ? state.people[state.person] : null;
+        var days = 0;
+        var manDays = 0;
+        for (var d = 1; d <= dim; d++) {
+          var key = dateKey(y, m, d);
+          if (viewPerson) {
+            var shift = viewPerson[key];
+            if (shift && !isRest(shift)) days++;
+          } else {
+            var entries = state.data[key];
+            if (!entries) continue;
+            var hasWork = false;
+            for (var s in entries) {
+              if (!isRest(s)) {
+                hasWork = true;
+                manDays += entries[s];
+              }
+            }
+            if (hasWork) days++;
+          }
+        }
+        monthStat.textContent = viewPerson
+          ? '本月已排 ' + days + ' 天'
+          : '本月已排 ' + days + ' 天 · ' + manDays + ' 人次';
+      }
+
+      function renderLegend() {
+        var y = state.year;
+        var m = state.month;
+        var dim = daysInMonth(y, m);
+        var viewPerson = state.person !== ALL ? state.people[state.person] : null;
+        var counts = {};
+        var order = [];
+        for (var d = 1; d <= dim; d++) {
+          var key = dateKey(y, m, d);
+          var list = [];
+          if (viewPerson) {
+            var shift = viewPerson[key];
+            if (shift && !isRest(shift)) list.push(shift);
+          } else {
+            var entries = state.data[key];
+            if (entries) {
+              for (var s in entries) {
+                if (!isRest(s)) list.push(s);
+              }
+            }
+          }
+          for (var i = 0; i < list.length; i++) {
+            var name = list[i];
+            if (!(name in counts)) { counts[name] = 0; order.push(name); }
+            counts[name]++;
+          }
+        }
+        order.sort(function (a, b) { return counts[b] - counts[a]; });
+        var html = '';
+        for (var j = 0; j < order.length; j++) {
+          var s = getShiftStyle(order[j]);
+          html += '<span class="legend-chip" title="' + escapeHtml(shiftTitle(order[j])) + '">' +
+            '<i style="background:' + s.bg + ';box-shadow:0 0 0 2px ' + s.fg + '33"></i>' +
+            escapeHtml(shiftDisplay(order[j])) + '</span>';
+        }
+        legend.innerHTML = html;
+      }
+
+      function renderFooter() {
+        var totalDays = Object.keys(state.data).length;
+        var personCount = Object.keys(state.people).length;
+        if (totalDays > 0) {
+          dataInfo.textContent = personCount > 0
+            ? '已缓存 ' + totalDays + ' 天排班 · ' + personCount + ' 名员工'
+            : '已缓存 ' + totalDays + ' 天排班';
+          lastUpdate.textContent = state.updatedAt
+            ? '上次导入：' + formatTime(state.updatedAt)
+            : '';
+        } else {
+          dataInfo.textContent = '尚未导入排班数据';
+          lastUpdate.textContent = '';
+        }
+      }
+
+      function formatTime(iso) {
+        var d = new Date(iso);
+        if (isNaN(d.getTime())) return '';
+        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+          ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+      }
+
+      function renderAll() {
+        renderHeader();
+        renderPersonFilter();
+        renderCalendar();
+        renderStats();
+        renderLegend();
+        renderFooter();
+        hint.classList.toggle('hidden', Object.keys(state.data).length > 0);
+      }
+
+      function jumpToMainMonth(dates) {
+        var monthCounts = {};
+        for (var i = 0; i < dates.length; i++) {
+          var prefix = dates[i].substring(0, 7);
+          monthCounts[prefix] = (monthCounts[prefix] || 0) + 1;
+        }
+        var best = null;
+        for (var p in monthCounts) {
+          if (!best || monthCounts[p] > monthCounts[best]) best = p;
+        }
+        if (best) {
+          state.year = +best.substring(0, 4);
+          state.month = +best.substring(5, 7);
+        }
+      }
+
+      function showModal(kind, title, msg) {
+        modalTitle.textContent = title;
+        modalMsg.textContent = msg;
+        modalIcon.className = 'modal-icon ' + kind;
+        modalIconSvg.innerHTML = kind === 'ok'
+          ? '<polyline points="20 6 9 17 4 12"></polyline>'
+          : '<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>';
+        modal.classList.remove('hidden');
+        clearTimeout(modalTimer);
+        modalTimer = setTimeout(hideModal, 6000);
+      }
+
+      function hideModal() {
+        modal.classList.add('hidden');
+        clearTimeout(modalTimer);
+      }
+
+      function handleFile(file) {
+        if (!file) return;
+        if (!window.XLSX) {
+          showModal('err', '无法解析', '解析库尚未加载，请检查网络后刷新页面重试。');
+          return;
+        }
+        var reader = new FileReader();
+        reader.onload = function (e) {
+          try {
+            var wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array', cellDates: true });
+            if (!wb.SheetNames.length) {
+              showModal('err', '导入失败', '文件中没有可读取的工作表。');
+              return;
+            }
+
+            var detectedSuffixes = collectShiftInfo(wb);
+            for (var _c in detectedSuffixes) shiftSuffixMap[_c] = detectedSuffixes[_c];
+
+            var attendance = tryParseAttendanceFormat(wb);
+            if (attendance.found) {
+              var conflicts = attendance.conflicts;
+              for (var name in attendance.people) {
+                if (!state.people[name]) state.people[name] = {};
+                for (var key in attendance.people[name]) {
+                  var v = attendance.people[name][key];
+                  if (state.people[name][key] !== undefined && state.people[name][key] !== v) conflicts++;
+                  state.people[name][key] = v;
+                }
+              }
+              rebuildFromPeople();
+              if (!save()) return;
+              var dates = {};
+              for (var n in attendance.people) {
+                for (var k in attendance.people[n]) dates[k] = true;
+              }
+              var dayCount = Object.keys(dates).length;
+              var personCount = Object.keys(attendance.people).length;
+              var msg = '共更新 ' + dayCount + ' 天排班，涉及 ' + personCount + ' 名员工。';
+              if (conflicts > 0) msg += '已合并 ' + conflicts + ' 处重复记录（后出现者优先）。';
+              jumpToMainMonth(Object.keys(dates));
+              renderAll();
+              showModal('ok', '导入成功', msg);
+              return;
+            }
+
+            var simple = tryParseSimpleFormat(wb);
+            if (Object.keys(simple.parsed).length === 0) {
+              showModal('err', '导入失败',
+                '未识别到排班数据。请使用考勤排班表格式（行=员工、列=日期、格=班次），或 A 列日期、B 列班次的简单格式。');
+              return;
+            }
+            for (var dk in simple.parsed) {
+              state.data[dk] = { [simple.parsed[dk]]: 1 };
+            }
+            if (!save()) return;
+            var simpleDates = Object.keys(simple.parsed);
+            var msg2 = '共更新 ' + simpleDates.length + ' 天排班。';
+            if (simple.invalid > 0) msg2 += '另有 ' + simple.invalid + ' 行数据未识别。';
+            jumpToMainMonth(simpleDates);
+            renderAll();
+            showModal('ok', '导入成功', msg2);
+          } catch (err) {
+            showModal('err', '导入失败', '文件解析出错，请确认上传的是有效的 .xlsx 或 .xls 文件。');
+          }
+        };
+        reader.onerror = function () {
+          showModal('err', '导入失败', '读取文件失败，请重试。');
+        };
+        reader.readAsArrayBuffer(file);
+      }
+
+      function downloadText(filename, text) {
+        var blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+      }
+
+      function handleDataImport(file) {
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function (e) {
+          try {
+            var obj = JSON.parse(e.target.result);
+            if (!obj || typeof obj.data !== 'object') throw new Error('bad');
+            state.data = obj.data;
+            state.people = (obj.people && typeof obj.people === 'object') ? obj.people : {};
+            state.updatedAt = obj.updatedAt || state.updatedAt;
+            normalizeData();
+            if (!save()) return;
+            renderAll();
+            var days = Object.keys(state.data).length;
+            var persons = Object.keys(state.people).length;
+            showModal('ok', '导入成功',
+              '已恢复 ' + days + ' 天排班' + (persons > 0 ? '，涉及 ' + persons + ' 名员工。' : '。'));
+          } catch (err) {
+            showModal('err', '导入失败', '备份文件格式不正确，请使用本页「导出数据」生成的文件。');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      exportBtn.addEventListener('click', function () {
+        var days = Object.keys(state.data).length;
+        if (days === 0) {
+          showModal('err', '没有可导出的数据', '请先导入排班表，再导出数据。');
+          return;
+        }
+        var t = new Date();
+        var payload = JSON.stringify({
+          app: 'shift-viewer',
+          version: 2,
+          data: state.data,
+          people: state.people,
+          updatedAt: state.updatedAt || t.toISOString()
+        }, null, 2);
+        downloadText('排班数据备份-' + t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate()) + '.json', payload);
+      });
+
+      importBtn.addEventListener('click', function () {
+        dataFileInput.click();
+      });
+
+      dataFileInput.addEventListener('change', function () {
+        handleDataImport(dataFileInput.files[0]);
+        dataFileInput.value = '';
+      });
+
+      /* 安装为 App（PWA）：仅在 sw.js 存在且通过 http/https 访问时注册，本地直接打开文件不受影响 */
+      if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+        window.addEventListener('load', function () {
+          fetch('./sw.js').then(function (res) {
+            if (res.ok) navigator.serviceWorker.register('./sw.js').catch(function () {});
+          }).catch(function () {});
+        });
+      }
+
+      document.getElementById('prevBtn').addEventListener('click', function () {
+        state.month--;
+        if (state.month < 1) { state.month = 12; state.year--; }
+        renderAll();
+      });
+
+      document.getElementById('nextBtn').addEventListener('click', function () {
+        state.month++;
+        if (state.month > 12) { state.month = 1; state.year++; }
+        renderAll();
+      });
+
+      document.getElementById('todayBtn').addEventListener('click', function () {
+        var t = new Date();
+        state.year = t.getFullYear();
+        state.month = t.getMonth() + 1;
+        renderAll();
+      });
+
+      personSelect.addEventListener('change', function () {
+        state.person = personSelect.value;
+        renderAll();
+      });
+
+      fileInput.addEventListener('change', function () {
+        handleFile(fileInput.files[0]);
+        fileInput.value = '';
+      });
+
+      modalOk.addEventListener('click', hideModal);
+      modal.addEventListener('click', function (e) {
+        if (e.target === modal || e.target.classList.contains('modal-backdrop')) hideModal();
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') hideModal();
+      });
+
+      load();
+      renderPersonFilter();
+      renderAll();
+    }
+    if (window.XLSX) {
+      initApp();
+    } else {
+      document.addEventListener('xlsx-ready', initApp);
+    }
+  </script>
+</body>
+</html>
